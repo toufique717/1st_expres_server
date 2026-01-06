@@ -1,4 +1,4 @@
- import express from "express";
+ import express, { NextFunction } from "express";
  import {Pool} from "pg";
 
  import dotenv from "dotenv";
@@ -70,6 +70,15 @@ await pool.query
 
 initdb();
 
+
+ const logger = (req:any, res:any, next:any) => {
+  console.log(
+    `${new Date().toISOString()} ${req.method} ${req.originalUrl}`
+  );
+  next();
+};
+
+
  
 
 app.get('/', (req, res) => {
@@ -78,18 +87,243 @@ app.get('/', (req, res) => {
 
 
 
-app.post('/', (req, res) => {
-   console.log(req.body);
+app.post('/users', async (req, res) => {
+   //console.log(req.body);
 
-   res.status(201).json(
-    {
+   const {name,email} = req.body;
+
+   try{
+       
+    const result = await pool.query(
+      `INSERT INTO users(name,email) VALUES($1,$2) RETURNING *`,[name,email]
+    );
+
+    //console.log(result.rows[0]);
+
+    res.status(201).json({
+          success:false,
+          message:" Data Inserted Successfully",
+          data: result.rows[0],
+         })
+
+     
+   }
+   catch(err:any)
+   {
+         res.status(500).json({
+          success:false,
+          message: err.message
+         })
+   }
+    
+})
+
+app.get("/users",async(req ,res)=>
+{
+  try{
+
+    const result = await pool.query(`SELECT * FROM users`);
+    res.status(201).json({
       success:true,
-      message: "Api is working",
-    }
-   )
+      message: "Users retrieved Successfully",
+      data :result.rows,
+    });
+
+  }
+
+  catch(err:any)
+  {
+       res.status(500).json({
+        success:false,
+        message :err.message,
+        details:err
+       })
+  }
+});
+
+app.get("/users/:id", async (req,res) =>
+{
+  // console.log(req.params.id);
+  // res.send({message : " Api is cool........"})
+
+  try
+  {
+      const result = await pool.query(`SELECT * FROM users WHERE ID = $1`, [req.params.id])
+
+     //console.log(result.rows);
+
+     if(result.rows.length === 0)
+     {
+      res.status(404).json
+      ({
+        success : false,
+        message: " user not found",
+      });
+     }
+
+     else
+     {
+      res.status(200).json
+      ({
+        success:true,
+        message:"User Fetched Successfully",
+        data:result.rows[0],
+      })
+     }
+  }
+
+  catch(err:any)
+  {
+        res.status(500).json({
+          success:false,
+          message: err.message
+         })
+  }
 })
 
 
+app.put("/users/:id", async (req,res) =>
+{
+  // console.log(req.params.id);
+  // res.send({message : " Api is cool........"})
+   const {name,email} = req.body;
+  try
+  {
+      const result = await pool.query(`UPDATE users SET name=$1,email=$2 WHERE id=$3 RETURNING *`,[name,email,req.params.id])
+
+     //console.log(result.rows);
+
+     if(result.rows.length === 0)
+     {
+      res.status(404).json
+      ({
+        success : false,
+        message: " user not found",
+      });
+     }
+
+     else
+     {
+      res.status(200).json
+      ({
+        success:true,
+        message:"User updated Successfully",
+        data:result.rows[0],
+      })
+     }
+  }
+
+  catch(err:any)
+  {
+        res.status(500).json({
+          success:false,
+          message: err.message
+         })
+  }
+})
+
+
+app.delete("/users/:id", async (req,res) =>
+{
+  // console.log(req.params.id);
+  // res.send({message : " Api is cool........"})
+
+  try
+  {
+      const result = await pool.query(`DELETE FROM users WHERE ID = $1`, [req.params.id])
+
+     //console.log(result.rows);
+
+     if(result.rowCount === 0)
+     {
+      res.status(404).json
+      ({
+        success : false,
+        message: " user not found",
+      });
+     }
+
+     else
+     {
+      res.status(200).json
+      ({
+        success:true,
+        message:"User deleted Successfully",
+        data:result.rows,
+      })
+     }
+  }
+
+  catch(err:any)
+  {
+        res.status(500).json({
+          success:false,
+          message: err.message
+         })
+  }
+})
+// todos crud operation
+
+app.post("/todos", async(req,res) =>
+{
+  const{user_id,title} = req.body;
+  try
+  {
+        const result = await pool.query(`INSERT INTO todos(user_id,title) VALUES($1,$2) RETURNING *`,[user_id,title])
+
+        res.status(201).json
+        ({
+          success: true,
+          message:"Todo is created",
+          data:result.rows[0]
+        })
+  }
+
+  catch(err:any)
+  {
+     res.status(500).json
+     ({
+      success: false,
+      message:err.message
+     })
+  }
+})
+
+
+
+
+app.get("/todos",async(req ,res)=>
+{
+  try{
+
+    const result = await pool.query(`SELECT * FROM todos`);
+    res.status(201).json({
+      success:true,
+      message: "Users retrieved Successfully",
+      data :result.rows,
+    });
+
+  }
+
+  catch(err:any)
+  {
+       res.status(500).json({
+        success:false,
+        message :err.message,
+        details:err
+       })
+  }
+});
+
+app.use((req,res)=>
+{
+  res.status(404).json
+  ({
+    success: false,
+    message:" Route not found",
+    path:req.path
+  })
+})
 
 
 
